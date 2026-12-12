@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Toolbox Vending Register (4 Cabinets)</title>
+<style>
+  :root {
+    --bg: #12151c;
+    --panel: #1c212c;
+    --card: #252c3a;
+    --accent: #3b82f6;
+    --green: #10b981;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 12px; }
+  
+  .topbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 12px; background: var(--panel); padding: 10px; border-radius: 10px; }
+  .topbar h1 { margin: 0; font-size: 1.15rem; }
+  .search-box { flex: 1; min-width: 200px; max-width: 350px; padding: 10px 12px; border-radius: 8px; border: 1px solid #374151; background: var(--bg); color: var(--text); font-size: 1rem; }
+  .top-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  button { border: none; border-radius: 8px; padding: 10px 14px; font-size: 0.95rem; font-weight: 600; cursor: pointer; background: var(--card); color: var(--text); }
+  button:hover { filter: brightness(1.15); }
+  button:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-green { background: var(--green); color: white; }
+  .btn-red { background: var(--red); color: white; }
+  .btn-amber { background: var(--amber); color: #111; }
+
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+  .drawer-tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 12px; }
+  .tab { padding: 12px 6px; text-align: center; background: var(--panel); border-radius: 8px; font-weight: 700; border: 2px solid transparent; cursor: pointer; user-select: none; }
+  .tab.active { background: var(--accent); color: white; }
+  .tab .badge { display: block; font-size: 0.72rem; font-weight: normal; color: var(--muted); margin-top: 2px; }
+  .tab.active .badge { color: #e0e7ff; }
+
+  .grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+  @media (max-width: 768px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+  
+  .cell { background: var(--panel); border: 2px dashed #374151; border-radius: 10px; padding: 8px; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; position: relative; user-select: none; }
+  .cell:hover { border-color: var(--accent); }
+  .cell.stocked { background: var(--card); border: 2px solid #4b5563; }
+  .cell.low { border-color: var(--red); background: #2d1b20; }
+  .cell-header { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); font-weight: 700; }
+  .cell-part { font-weight: 700; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 4px 0 2px; }
+  .cell-desc { font-size: 0.74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cell-qty { font-size: 1.05rem; font-weight: 800; color: var(--green); text-align: right; margin-top: 4px; }
+  .cell.low .cell-qty { color: var(--red); }
+  .cell.empty .cell-part { color: #6b7280; font-weight: 600; font-size: 0.85rem; }
+
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); width: 100%; max-width: 440px; border-radius: 14px; padding: 18px; border: 1px solid #374151; max-height: 90vh; overflow-y: auto; }
+  .modal h2 { margin: 0 0 12px; font-size: 1.2rem; }
+  .form-group { margin-bottom: 10px; }
+  .form-group label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+  .form-group input, .form-group select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #374151; background: var(--bg); color: var(--text); font-size: 1rem; }
+  .vend-controls { display: flex; gap: 8px; align-items: center; margin: 14px 0; background: var(--bg); padding: 10px; border-radius: 10px; }
+  .vend-controls input { width: 70px; text-align: center; font-size: 1.1rem; font-weight: bold; padding: 8px; border-radius: 8px; border: 1px solid #374151; background: var(--panel); color: white; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+
+  .list-item { background: var(--bg); padding: 10px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+
+  @media (max-width: 600px) {
+    body { padding: 8px; }
+    .topbar { align-items: stretch; }
+    .topbar h1 { width: 100%; }
+    .search-box { min-width: 0; max-width: none; width: 100%; }
+    .top-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .top-btns button { padding: 11px 8px; font-size: 0.85rem; }
+    .tabs { gap: 5px; }
+    .tab { padding: 10px 3px; font-size: 0.82rem; }
+    .tab .badge { font-size: 0.65rem; }
+    .drawer-tabs { grid-template-columns: repeat(3, 1fr); }
+    .cell { min-height: 88px; padding: 7px; }
+    .cell-part { font-size: 0.82rem; }
+    .cell-desc { font-size: 0.68rem; }
+    .cell-qty { font-size: 0.98rem; }
+    .vend-controls { flex-wrap: wrap; }
+    .vend-controls button { min-width: 0; }
+  }
+
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>Toolbox Register</h1>
+  <input type="text" id="searchInput" class="search-box" placeholder="Search part # or description...">
+  <div class="top-btns">
+    <button type="button" id="btnAddPart" class="btn-primary">+ Add Part</button>
+    <button type="button" id="btnLowStock" class="btn-amber">Low Stock (<span id="lowCount">0</span>)</button>
+    <button type="button" id="btnExport">Backup</button>
+    <button type="button" id="btnImport">Restore</button>
+    <input type="file" id="importFile" accept=".json" style="display:none">
+  </div>
+</div>
+
+<div class="tabs" id="cabTabs"></div>
+<div class="drawer-tabs" id="drawerTabs"></div>
+<div class="grid" id="cellGrid"></div>
+
+<div class="modal-bg" id="cellModal">
+  <div class="modal">
+    <h2 id="modalTitle">Cabinet 1 - Drawer 1 - Cell 01</h2>
+    
+    <div id="locationPickers" style="display:none; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px;">
+      <div class="form-group">
+        <label>Cabinet</label>
+        <select id="cabSelect"></select>
+      </div>
+      <div class="form-group">
+        <label>Drawer</label>
+        <select id="drawerSelect"></select>
+      </div>
+      <div class="form-group">
+        <label>Cell</label>
+        <select id="cellSelect"></select>
+      </div>
+    </div>
+
+    <div id="quickVendSection">
+      <div class="vend-controls">
+        <span style="font-size:0.9rem;">Qty:</span>
+        <input type="number" id="vendAmount" value="1" min="1">
+        <button type="button" id="btnVend" class="btn-red" style="flex:1">VEND (Take)</button>
+        <button type="button" id="btnRestock" class="btn-green" style="flex:1">RESTOCK (+)</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Part Number / Code</label>
+      <input type="text" id="partInput" placeholder="e.g. CNMG120408">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <input type="text" id="descInput" placeholder="e.g. Carbide Turning Insert">
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <div class="form-group">
+        <label>Current Quantity</label>
+        <input type="number" id="qtyInput" min="0" value="0">
+      </div>
+      <div class="form-group">
+        <label>Min Stock Alert</label>
+        <input type="number" id="minInput" min="0" value="5">
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" id="btnClearCell" style="margin-right:auto; color:var(--red);">Clear Cell</button>
+      <button type="button" id="btnCancelModal">Cancel</button>
+      <button type="button" id="btnSaveCell" class="btn-primary">Save Part</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="listModal">
+  <div class="modal">
+    <h2 id="listModalTitle">Results</h2>
+    <div id="listModalBody"></div>
+    <div class="modal-actions">
+      <button type="button" id="btnCloseList" class="btn-primary">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const CABS = 4, DRAWERS = 6, CELLS = 32;
+  const STORAGE_KEY = "toolbox_vending_4cab_v1";
+  let db = {};
+  try {
+    db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch (e) {
+    db = {};
+  }
+  let curCab = 1, curDrawer = 1, curCell = 1;
+
+  function key(c, d, cell) { return c + "-" + d + "-" + cell; }
+  function getCell(c, d, cell) { return db[key(c, d, cell)] || { part: "", desc: "", qty: 0, min: 0 }; }
+  function saveDB() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    } catch (e) {}
+    renderAll();
+  }
+
+  function initDropdowns() {
+    const cSel = document.getElementById("cabSelect");
+    const dSel = document.getElementById("drawerSelect");
+    const cellSel = document.getElementById("cellSelect");
+    cSel.innerHTML = "";
+    dSel.innerHTML = "";
+    cellSel.innerHTML = "";
+    for (let c = 1; c <= CABS; c++) {
+      const opt = document.createElement("option");
+      opt.value = c;
+      opt.textContent = "Cab " + c;
+      cSel.appendChild(opt);
+    }
+    for (let d = 1; d <= DRAWERS; d++) {
+      const opt = document.createElement("option");
+      opt.value = d;
+      opt.textContent = "Drawer " + d;
+      dSel.appendChild(opt);
+    }
+    for (let cell = 1; cell <= CELLS; cell++) {
+      const opt = document.createElement("option");
+      opt.value = cell;
+      opt.textContent = "Cell " + String(cell).padStart(2, "0");
+      cellSel.appendChild(opt);
+    }
+  }
+
+  function renderAll() {
+    renderCabTabs();
+    renderDrawerTabs();
+    renderGrid();
+    updateLowCount();
+  }
+
+  function renderCabTabs() {
+    const el = document.getElementById("cabTabs");
+    el.innerHTML = "";
+    for (let c = 1; c <= CABS; c++) {
+      let used = 0;
+      for (let d = 1; d <= DRAWERS; d++) {
+        for (let cell = 1; cell <= CELLS; cell++) {
+          if (getCell(c, d, cell).part) used++;
+        }
+      }
+      const btn = document.createElement("div");
+      btn.className = "tab" + (c === curCab ? " active" : "");
+      btn.innerHTML = "Cabinet " + c + "<span class='badge'>" + used + "/192 used</span>";
+      btn.addEventListener("click", function() {
+        curCab = c;
+        renderAll();
+      });
+      el.appendChild(btn);
+    }
+  }
+
+  function renderDrawerTabs() {
+    const el = document.getElementById("drawerTabs");
+    el.innerHTML = "";
+    for (let d = 1; d <= DRAWERS; d++) {
+      let used = 0;
+      for (let cell = 1; cell <= CELLS; cell++) {
+        if (getCell(curCab, d, cell).part) used++;
+      }
+      const btn = document.createElement("div");
+      btn.className = "tab" + (d === curDrawer ? " active" : "");
+      btn.innerHTML = "Drawer " + d + "<span class='badge'>" + used + "/32</span>";
+      btn.addEventListener("click", function() {
+        curDrawer = d;
+        renderAll();
+      });
+      el.appendChild(btn);
+    }
+  }
+
+  function renderGrid() {
+    const el = document.getElementById("cellGrid");
+    el.innerHTML = "";
+    for (let cell = 1; cell <= CELLS; cell++) {
+      const data = getCell(curCab, curDrawer, cell);
+      const isStocked = data.part && data.part.trim() !== "";
+      const isLow = isStocked && data.qty <= data.min;
+      const div = document.createElement("div");
+      div.className = "cell " + (isStocked ? "stocked" : "empty") + (isLow ? " low" : "");
+
+      const header = document.createElement("div");
+      header.className = "cell-header";
+      header.innerHTML = "<span>#" + String(cell).padStart(2, "0") + "</span><span>" + (isLow ? "LOW!" : "") + "</span>";
+
+      const partDiv = document.createElement("div");
+      partDiv.className = "cell-part";
+      partDiv.textContent = isStocked ? data.part : "+ Add Part";
+
+      const descDiv = document.createElement("div");
+      descDiv.className = "cell-desc";
+      descDiv.textContent = isStocked ? data.desc : "";
+
+      const qtyDiv = document.createElement("div");
+      qtyDiv.className = "cell-qty";
+      qtyDiv.textContent = isStocked ? data.qty : "-";
+
+      div.appendChild(header);
+      div.appendChild(partDiv);
+      div.appendChild(descDiv);
+      div.appendChild(qtyDiv);
+
+      div.addEventListener("click", function() {
+        openCellModal(curCab, curDrawer, cell, false);
+      });
+      el.appendChild(div);
+    }
+  }
+
+  function openCellModal(c, d, cell, showPickers) {
+    curCab = c;
+    curDrawer = d;
+    curCell = cell;
+    const data = getCell(c, d, cell);
+    document.getElementById("modalTitle").textContent = "Cabinet " + c + " - Drawer " + d + " - Cell " + String(cell).padStart(2, "0");
+    document.getElementById("locationPickers").style.display = showPickers ? "grid" : "none";
+    document.getElementById("cabSelect").value = c;
+    document.getElementById("drawerSelect").value = d;
+    document.getElementById("cellSelect").value = cell;
+    document.getElementById("partInput").value = data.part || "";
+    document.getElementById("descInput").value = data.desc || "";
+    document.getElementById("qtyInput").value = data.qty || 0;
+    document.getElementById("minInput").value = data.part ? data.min : 5;
+    document.getElementById("vendAmount").value = 1;
+    document.getElementById("quickVendSection").style.display = data.part ? "block" : "none";
+    document.getElementById("cellModal").classList.add("open");
+    if (!data.part) {
+      setTimeout(function() { document.getElementById("partInput").focus(); }, 100);
+    }
+  }
+
+  function syncLocationFromDropdown() {
+    curCab = parseInt(document.getElementById("cabSelect").value, 10);
+    curDrawer = parseInt(document.getElementById("drawerSelect").value, 10);
+    curCell = parseInt(document.getElementById("cellSelect").value, 10);
+    renderAll();
+    openCellModal(curCab, curDrawer, curCell, true);
+  }
+
+  function saveCell() {
+    const part = document.getElementById("partInput").value.trim();
+    const desc = document.getElementById("descInput").value.trim();
+    const qty = Math.max(0, parseInt(document.getElementById("qtyInput").value, 10) || 0);
+    const min = Math.max(0, parseInt(document.getElementById("minInput").value, 10) || 0);
+    if (!part) {
+      delete db[key(curCab, curDrawer, curCell)];
+    } else {
+      db[key(curCab, curDrawer, curCell)] = { part: part, desc: desc, qty: qty, min: min };
+    }
+    closeModal("cellModal");
+    saveDB();
+  }
+
+  function adjustStock(mult) {
+    const amount = Math.max(1, parseInt(document.getElementById("vendAmount").value, 10) || 1);
+    const data = getCell(curCab, curDrawer, curCell);
+    if (!data.part) return;
+    if (mult < 0 && amount > data.qty) {
+      alert("Not enough stock in this cell!");
+      return;
+    }
+    data.qty += amount * mult;
+    db[key(curCab, curDrawer, curCell)] = data;
+    closeModal("cellModal");
+    saveDB();
+  }
+
+  function clearCell() {
+    if (confirm("Clear this cell?")) {
+      delete db[key(curCab, curDrawer, curCell)];
+      closeModal("cellModal");
+      saveDB();
+    }
+  }
+
+  function updateLowCount() {
+    let count = 0;
+    Object.keys(db).forEach(function(k) {
+      const item = db[k];
+      if (item && item.part && item.qty <= item.min) count++;
+    });
+    document.getElementById("lowCount").textContent = count;
+  }
+
+  function createListItem(c, d, cell, item) {
+    const div = document.createElement("div");
+    div.className = "list-item";
+    div.innerHTML = "<div><strong>Cab " + c + " - D" + d + " - #" + String(cell).padStart(2, "0") + "</strong><br><span style='color:var(--accent)'>" + item.part + "</span> - " + item.desc + "</div><div style='font-weight:bold; font-size:1.1rem;'>Qty: " + item.qty + "</div>";
+    div.addEventListener("click", function() {
+      closeModal("listModal");
+      document.getElementById("searchInput").value = "";
+      curCab = c;
+      curDrawer = d;
+      renderAll();
+      openCellModal(c, d, cell, false);
+    });
+    return div;
+  }
+
+  function showLowStock() {
+    const body = document.getElementById("listModalBody");
+    body.innerHTML = "";
+    let found = 0;
+    for (let c = 1; c <= CABS; c++) {
+      for (let d = 1; d <= DRAWERS; d++) {
+        for (let cell = 1; cell <= CELLS; cell++) {
+          const item = getCell(c, d, cell);
+          if (item.part && item.qty <= item.min) {
+            found++;
+            body.appendChild(createListItem(c, d, cell, item));
+          }
+        }
+      }
+    }
+    if (!found) body.innerHTML = "<p>All stocked cells are above minimum levels.</p>";
+    document.getElementById("listModalTitle").textContent = "Low Stock Reorder List (" + found + ")";
+    document.getElementById("listModal").classList.add("open");
+  }
+
+  function handleSearch() {
+    const q = document.getElementById("searchInput").value.trim().toLowerCase();
+    if (q.length < 2) return;
+    const body = document.getElementById("listModalBody");
+    body.innerHTML = "";
+    let found = 0;
+    for (let c = 1; c <= CABS; c++) {
+      for (let d = 1; d <= DRAWERS; d++) {
+        for (let cell = 1; cell <= CELLS; cell++) {
+          const item = getCell(c, d, cell);
+          if (item.part && (item.part.toLowerCase().includes(q) || (item.desc && item.desc.toLowerCase().includes(q)))) {
+            found++;
+            body.appendChild(createListItem(c, d, cell, item));
+          }
+        }
+      }
+    }
+    if (!found) body.innerHTML = "<p>No matching parts found.</p>";
+    document.getElementById("listModalTitle").textContent = "Search Results (" + found + ")";
+    document.getElementById("listModal").classList.add("open");
+  }
+
+  function exportBackup() {
+    const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "toolbox_backup_" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function importBackup(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      try {
+        db = JSON.parse(ev.target.result);
+        saveDB();
+        alert("Backup restored successfully!");
+      } catch (err) {
+        alert("Invalid backup file.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+  }
+
+  document.getElementById("btnAddPart").addEventListener("click", function() {
+    openCellModal(curCab, curDrawer, 1, true);
+  });
+  document.getElementById("btnLowStock").addEventListener("click", showLowStock);
+  document.getElementById("btnExport").addEventListener("click", exportBackup);
+  document.getElementById("btnImport").addEventListener("click", function() {
+    document.getElementById("importFile").click();
+  });
+  document.getElementById("importFile").addEventListener("change", importBackup);
+  document.getElementById("searchInput").addEventListener("input", handleSearch);
+
+  document.getElementById("cabSelect").addEventListener("change", syncLocationFromDropdown);
+  document.getElementById("drawerSelect").addEventListener("change", syncLocationFromDropdown);
+  document.getElementById("cellSelect").addEventListener("change", syncLocationFromDropdown);
+
+  document.getElementById("btnVend").addEventListener("click", function() { adjustStock(-1); });
+  document.getElementById("btnRestock").addEventListener("click", function() { adjustStock(1); });
+  document.getElementById("btnClearCell").addEventListener("click", clearCell);
+  document.getElementById("btnCancelModal").addEventListener("click", function() { closeModal("cellModal"); });
+  document.getElementById("btnSaveCell").addEventListener("click", saveCell);
+  document.getElementById("btnCloseList").addEventListener("click", function() { closeModal("listModal"); });
+
+  initDropdowns();
+  renderAll();
+});
+</script>
+</body>
+</html>
